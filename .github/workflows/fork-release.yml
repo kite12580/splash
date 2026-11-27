@@ -1,0 +1,53 @@
+name: Fork release
+
+on:
+  push:
+    tags: ['*-9b.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package and publish the runtime archive
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      PYTHON_CANDIDATES: /opt/homebrew/opt/python@3.13/bin/python3.13
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Metal toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
+      - name: Install Python 3.13
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install python@3.13
+      - name: Build the runtime archive
+        run: make -j"$(sysctl -n hw.ncpu)" package RELEASE_VERSION="$VERSION"
+      - name: Check the packaged launcher
+        run: |
+          mkdir unpacked
+          tar -xzf dist/splash-"$VERSION"-arm64-macos26.tar.gz -C unpacked
+          cd unpacked/splash-"$VERSION"-arm64-macos26
+          ./python/bin/python3 -u install/launcher.py --version
+          ./engine/splash families
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=splash-"$VERSION"-arm64-macos26.tar.gz
+          folder=${archive%.tar.gz}
+          cat > notes.md <<EOF
+          Splash with Qwen3.5-9B and its fine-tunes, built from \`${GITHUB_SHA::7}\` of \`qwen3.5-9b\`.
+          Needs an Apple silicon Mac (M1 or newer) on macOS 26.4 or later; no Xcode or Python install.
+
+          \`\`\`sh
+          curl -LO https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/${archive}
+          tar -xzf ${archive}
+          cd ${folder}
+          ./python/bin/python3 -u install/launcher.py serve --model mlx-community/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-OptiQ-4bit
+          \`\`\`
+
+          The binaries are not notarized. Downloading with \`curl\` avoids Gatekeeper's quarantine; after a browser download, run \`xattr -dr com.apple.quarantine ${folder}\` once.
+          EOF
+          gh release create "$VERSION" dist/"$archive" dist/"$archive".sha256 \
+            --title "Splash $VERSION" --notes-file notes.md --prerelease
