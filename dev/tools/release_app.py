@@ -451,7 +451,7 @@ def checksums(*paths):
 def cask(version, checksum, macos_min):
     """The Homebrew cask of release version, whose disk image's SHA-256 is
     checksum. A cask names a major macOS, so macos: is macos_min's, 26,
-    Tahoe, and the caveat names its minor one and the Apple M3 the app needs,
+    Tahoe, and the caveat names its minor one and the Apple M1 the app needs,
     which a cask cannot require. zap removes what the app alone keeps and the
     caches, the engine's among them; not what the command line shares in
     Application Support/Splash, its models, locks and runtime, nor the
@@ -489,7 +489,7 @@ def cask(version, checksum, macos_min):
     "~/Library/WebKit/{package_app.BUNDLE_ID}",
   ]
 
-  caveats "Splash needs an Apple M3 or newer and macOS {macos_min} or later."
+  caveats "Splash needs an Apple M1 or newer and macOS {macos_min} or later."
 end
 """
 
