@@ -88,6 +88,11 @@ class ModelFamily:
 
 FAMILIES = (
     ModelFamily("Qwen3.8-27B", "incoai/Qwen3.8-27B-DFlash2", QWEN, QWEN_SAMPLING),
+    # No draft is released for Qwen3.5-9B itself; Ornith-1.5-9B's, a
+    # fine-tune of it, reads the same target layers.
+    ModelFamily(
+        "Qwen3.5-9B", "resolvo-cloud/Ornith-1.5-9B-DFlash2", QWEN, QWEN_SAMPLING
+    ),
     ModelFamily(
         "Qwen3.6-35B-A3B", "incoai/Qwen3.6-35B-A3B-DFlash2", QWEN, QWEN_SAMPLING
     ),

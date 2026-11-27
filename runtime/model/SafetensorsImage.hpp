@@ -75,7 +75,9 @@ enum class NormStorage : uint8_t { Multipliers, BelowMultipliers };
 // and 64 GB M5 Pro, 11-17 to 11-19; the 122B's from the Hub's bytes of its
 // 24 norm tensors):
 // Qwen3.8-27B 1.491 (mlx-community/Qwen3.8-27B-4bit; nvidia/Qwen3.8-27B-NVFP4,
-// transformers' names, 0.491 below); Qwen3.6-35B-A3B 1.490
+// transformers' names, 0.491 below); Qwen3.5-9B 1.491
+// (mlx-community/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-OptiQ-4bit, a
+// fine-tune of it); Qwen3.6-35B-A3B 1.490
 // (mlx-community/Qwen3.6-35B-A3B-4bit); Qwen3.5-122B-A10B 1.414
 // (ornith-ai/Ornith-1.5-122B-MLX-4bit, a fine-tune of it);
 // Qwen3.8-Flash-Next 1.454 (mlx-community/Qwen3.8-Flash-Next-OptiQ-2bit;

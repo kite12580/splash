@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 # engine's facts of its layout and the family's release give them.
 UNUSABLE = {
     "Qwen3.8-27B": {"--expert-memory", "--ple-memory", "--sparse-kv-memory"},
+    "Qwen3.5-9B": {"--expert-memory", "--ple-memory", "--sparse-kv-memory"},
     "Qwen3.6-35B-A3B": {
         "--ple-memory",
         "--sparse-kv-memory",
