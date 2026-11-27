@@ -251,8 +251,8 @@ void testOneRulePerValue(const std::filesystem::path &fixtures) {
   gguf.config = kDenseGgufConfig;
   require(inspect(gguf).targetSource == model::TargetSource::Gguf, "a GGUF's derived config was refused");
   // A difference names the source that states the value beside the family.
-  refuses(gguf.with(&SourceModel::config, R"("hidden_size":5120)", R"("hidden_size":4096)"),
-          "(text config hidden_size: GGUF 4096, Qwen3.8-27B 5120)", "a GGUF of another width was accepted");
+  refuses(gguf.with(&SourceModel::config, R"("hidden_size":5120)", R"("hidden_size":4608)"),
+          "(text config hidden_size: GGUF 4608, Qwen3.8-27B 5120)", "a GGUF of another width was accepted");
 
   struct Refused final {
     std::string SourceModel::*file;
