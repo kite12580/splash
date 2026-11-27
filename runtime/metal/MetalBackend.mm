@@ -338,7 +338,7 @@ id<MTLLibrary> loadLibrary(id<MTLDevice> device, const std::string &metallibPath
 // library are thread-safe, so any thread may create one.
 id<MTLComputePipelineState> createPipeline(id<MTLDevice> device, id<MTLLibrary> source,
                                            std::string_view name, std::span<const uint32_t> constants,
-                                           [[maybe_unused]] bool stagedExpertTiles) {
+                                           [[maybe_unused]] bool stagedExpertTiles, uint64_t threads = 0) {
     NSString *key = checkedNSString(name, "pipeline name");
     NSError *error = nil;
     id<MTLFunction> function = nil;
@@ -361,8 +361,18 @@ id<MTLComputePipelineState> createPipeline(id<MTLDevice> device, id<MTLLibrary> 
             "missing Metal function: " + std::string(name) +
             (error ? ": " + errorDescription(error) : ""));
     }
-    id<MTLComputePipelineState> result =
-        [device newComputePipelineStateWithFunction:function error:&error];
+    id<MTLComputePipelineState> result = nil;
+    if (threads) {
+        MTLComputePipelineDescriptor *descriptor = [MTLComputePipelineDescriptor new];
+        descriptor.computeFunction = function;
+        descriptor.maxTotalThreadsPerThreadgroup = threads;
+        result = [device newComputePipelineStateWithDescriptor:descriptor
+                                                       options:MTLPipelineOptionNone
+                                                    reflection:nil
+                                                         error:&error];
+    } else {
+        result = [device newComputePipelineStateWithFunction:function error:&error];
+    }
     if (!result) {
         throw MetalBackendError(
             "unable to create Metal pipeline " + std::string(name) +
@@ -1402,8 +1412,41 @@ struct MetalBackend::Impl {
                         pipelines.find(PipelineKeyView{item.source->pipelineName, item.source->constants})->second;
         }
         for (const PreparedDispatch &item : dispatches)
-            if (item.threadCount > item.pipeline.maxTotalThreadsPerThreadgroup)
-                throw MetalBackendError("threadsPerThreadgroup exceeds pipeline capability");
+            if (item.threadCount > item.pipeline.maxTotalThreadsPerThreadgroup) limitPipeline(dispatches, item);
+    }
+
+    // M1 and M2, without dynamic caching, compile some kernels for fewer
+    // threads per threadgroup than their dispatches give them unless the
+    // pipeline asks for that many.
+    void limitPipeline(std::span<PreparedDispatch> dispatches, const PreparedDispatch &exceeding) {
+        const PipelineKeyView key{exceeding.source->pipelineName, exceeding.source->constants};
+        const auto ofKey = [&](const PreparedDispatch &item) {
+            return PipelineKeyEqual{}(PipelineKeyView{item.source->pipelineName, item.source->constants}, key);
+        };
+        uint64_t threads = 0;
+        for (const PreparedDispatch &item : dispatches)
+            if (ofKey(item)) threads = std::max(threads, item.threadCount);
+#ifdef SPLASH_BACKEND_INSTRUMENTATION
+        const bool staged = stagedExpertTiles;
+#else
+        constexpr bool staged = false;
+#endif
+        const uint64_t supported = exceeding.pipeline.maxTotalThreadsPerThreadgroup;
+        const auto refuse = [&](uint64_t takes) {
+            return MetalBackendError("Metal pipeline " + std::string(key.name) + " takes " + std::to_string(takes) +
+                                     " threads per threadgroup, fewer than the " + std::to_string(threads) +
+                                     " its dispatch gives it");
+        };
+        if (threads > device.maxThreadsPerThreadgroup.width) throw refuse(supported);
+        const auto started = AwakeClock::now();
+        id<MTLComputePipelineState> limited = createPipeline(device, library, key.name, key.constants, staged, threads);
+        noteCreated(key.name, key.constants, millisecondsSince(started));
+        if (threads > limited.maxTotalThreadsPerThreadgroup) throw refuse(limited.maxTotalThreadsPerThreadgroup);
+        logLine("Metal pipeline ", key.name, " compiled for ", threads, " threads per threadgroup (", supported,
+                " by default)");
+        pipelines.find(key)->second = limited;
+        for (PreparedDispatch &item : dispatches)
+            if (ofKey(item)) item.pipeline = limited;
     }
 
     // Creates the pipelines of `keys`, none of them cached, together
